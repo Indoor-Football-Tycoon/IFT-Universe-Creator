@@ -25,26 +25,25 @@ jobs:
           const html=fs.readFileSync('index.html','utf8'),key='ift-creator-alpha3';
           (async()=>{const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html)});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
           try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){const browser=await engine.launch();try{const ctx=await browser.newContext({acceptDownloads:true});const page=await ctx.newPage();page.setDefaultTimeout(25000);await page.goto(url);const png=await page.evaluate(()=>{let c=document.createElement('canvas');c.width=c.height=80;let x=c.getContext('2d');x.fillStyle='#FF5500';x.fillRect(0,0,80,80);return c.toDataURL('image/png')});const bytes=Buffer.from(png.split(',')[1],'base64');
-          await ctx.route('https://example.invalid/logo.png',r=>r.fulfill({status:200,contentType:'image/png',headers:{'Access-Control-Allow-Origin':'*'},body:bytes}));
-          await ctx.route('https://example.invalid/blocked.png',r=>r.abort());
+          const imageServer=http.createServer((req,res)=>{if(req.url==='/logo.png'){res.writeHead(200,{'Content-Type':'image/png','Access-Control-Allow-Origin':'*'});res.end(bytes);}else{res.writeHead(403);res.end('blocked');}});await new Promise(r=>imageServer.listen(0,'127.0.0.1',r));const imageUrl='http://127.0.0.1:'+imageServer.address().port+'/logo.png';const blockedUrl='http://127.0.0.1:'+imageServer.address().port+'/blocked.png';imageServer.unref();
           page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Six-team example',exact:true}).click();
           await page.getByRole('button',{name:'Leagues',exact:true}).click();
           await page.locator('#editor input[type=file]').setInputFiles({name:'league.png',mimeType:'image/png',buffer:bytes});
-          await page.getByText(/Offline logo saved/).waitFor();
+          await page.getByText(/Offline logo saved|Logo not changed/).waitFor();assert.match(await page.locator('#status').innerText(),/Offline logo saved/);
           await page.waitForFunction(()=>document.querySelector('.brand-preview img')?.naturalWidth>0);
           await page.getByRole('button',{name:'Franchises',exact:true}).click();
-          await page.getByLabel('Logo URL (optional)',{exact:true}).fill('https://example.invalid/logo.png');
-          await page.getByRole('button',{name:'Embed from URL',exact:true}).click();await page.getByText(/Offline logo saved/).waitFor();
+          await page.getByLabel('Logo URL (optional)',{exact:true}).fill(imageUrl);
+          await page.getByRole('button',{name:'Embed from URL',exact:true}).click();await page.getByText(/Offline logo saved|Logo not changed/).waitFor();assert.match(await page.locator('#status').innerText(),/Offline logo saved/);
           await page.waitForFunction(()=>document.querySelector('.brand-preview img')?.naturalWidth>0);
           let pack=JSON.parse(await page.evaluate(k=>localStorage.getItem(k),key));
-          assert.match(pack.franchises[0].logoData,/^data:image\//);assert.equal(pack.franchises[0].logoUrl,'https://example.invalid/logo.png');assert.match(pack.leagues[0].logoData,/^data:image\//);
-          pack.franchises[1].logoUrl='https://example.invalid/blocked.png';
+          assert.match(pack.franchises[0].logoData,/^data:image\//);assert.equal(pack.franchises[0].logoUrl,imageUrl);assert.match(pack.leagues[0].logoData,/^data:image\//);
+          pack.franchises[1].logoUrl=blockedUrl;
           page.once('dialog',d=>d.accept());await page.locator('#file').setInputFiles({name:'draft.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pack))});
           await page.getByLabel('Universe name',{exact:true}).waitFor();
           page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Embed existing logos',exact:true}).click();
           await page.getByText(/Embedded 0 of 1/).waitFor();
-          const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export game JSON',exact:true}).click()]);const exported=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(exported.franchises[0].logoData,pack.franchises[0].logoData);assert.equal(exported.franchises[1].logoUrl,'https://example.invalid/blocked.png');assert.equal(exported.leagues[0].logoData,pack.leagues[0].logoData);
+          const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export game JSON',exact:true}).click()]);const exported=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(exported.franchises[0].logoData,pack.franchises[0].logoData);assert.equal(exported.franchises[1].logoUrl,blockedUrl);assert.equal(exported.leagues[0].logoData,pack.leagues[0].logoData);
           await page.reload();await page.getByRole('button',{name:'Franchises',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.brand-preview img')?.naturalWidth>0);assert.match(await page.locator('.brand-preview img').getAttribute('src'),/^data:image\//);
-          console.log(name+': upload, URL embedding, blocked host retention, export and reload passed');await ctx.close();}finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
+          console.log(name+': upload, URL embedding, blocked host retention, export and reload passed');await ctx.close();imageServer.close();}finally{await browser.close();}}}finally{await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});
           IFT_TEST
           node branding-check.cjs
