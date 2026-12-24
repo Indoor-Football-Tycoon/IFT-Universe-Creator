@@ -1,7 +1,7 @@
 name: Creator Alpha 0.3 browser verification
 on:
   push:
-    branches: [v0.7-inactive-franchises-safety, v09-ifcl-settings]
+    branches: [v0.7-inactive-franchises-safety, v09-ifcl-settings, v091-staff-creator]
     paths: ['index.html', 'tests/alpha03-browser.cjs', '.github/workflows/alpha03-browser.yml']
   workflow_dispatch:
 permissions:
