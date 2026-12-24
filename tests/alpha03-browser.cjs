@@ -21,6 +21,15 @@ if(process.argv.includes('--ifcl')){
  await page.reload();await page.getByRole('button',{name:'IFCL',exact:true}).click();assert.equal(await page.getByLabel('Competition name',{exact:true}).inputValue(),'National Fixture Cup');
  await page.getByRole('button',{name:'Universe',exact:true}).click();
 }
+
+if(process.argv.includes('--staff91')){
+ await page.getByRole('button',{name:'Staff',exact:true}).click();await page.getByRole('button',{name:'Add staff member',exact:true}).click();
+ await page.getByLabel('Staff name',{exact:true}).fill('Fixture Head Coach');await page.getByLabel('Assigned franchise',{exact:true}).selectOption('team_0');await page.getByLabel('Annual salary ($)',{exact:true}).fill('18000');await page.getByLabel('Contract duration (years)',{exact:true}).fill('3');
+ await page.getByRole('button',{name:'OC · Offensive Coordinator',exact:true}).click();await page.getByLabel('Offense',{exact:true}).fill('78');
+ pack=await download();assert.equal(pack.staff.length,1);assert.equal(pack.staff[0].name,'Fixture Head Coach');assert.equal(pack.staff[0].salary,18000);assert.equal(pack.staff[0].years,3);assert.deepEqual(pack.staff[0].positions,['HC','OC']);assert.equal(pack.staff[0].attributes.Offense,78);
+ await page.reload();await page.getByRole('button',{name:'Staff',exact:true}).click();assert.equal(await page.getByLabel('Staff name',{exact:true}).inputValue(),'Fixture Head Coach');await page.getByRole('button',{name:'Universe',exact:true}).click();
+}
+
 const next=JSON.parse(await page.evaluate(k=>localStorage.getItem(k),key));const inactive=next.franchises.pop();inactive.status='dormant';inactive.formerLeagueId=inactive.leagueId;inactive.formerLeagueName=next.leagues[0].name;inactive.leagueId=null;next.inactiveFranchises.push(inactive);next.rivalryPairs.push([next.franchises[0].id,inactive.id]);next.franchises[0].marketCity='Sioux City';next.franchises[0].marketState='IA';next.franchises[0].city='Siouxland';
 page.once('dialog',d=>d.accept());await page.locator('#file').setInputFiles({name:'schema2.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))});
 await page.getByText(/5 active · 1 inactive/).waitFor();pack=await download();assert.equal(pack.meta.schemaVersion,2);assert.deepEqual(pack.inactiveFranchises,next.inactiveFranchises);assert.deepEqual(pack.rivalryPairs,next.rivalryPairs);assert.equal(pack.franchises[0].city,'Siouxland');assert.equal(pack.franchises[0].marketCity,'Sioux City');

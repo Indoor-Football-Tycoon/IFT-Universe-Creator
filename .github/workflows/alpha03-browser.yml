@@ -17,4 +17,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.58.2
       - run: npx playwright install --with-deps chromium webkit
-      - run: node tests/alpha03-browser.cjs ${{ github.ref_name == 'v09-ifcl-settings' && '--ifcl' || '' }}
+      - run: node tests/alpha03-browser.cjs ${{ github.ref_name == 'v091-staff-creator' && '--ifcl --staff91' || github.ref_name == 'v09-ifcl-settings' && '--ifcl' || '' }}
