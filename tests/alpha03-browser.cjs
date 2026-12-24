@@ -15,6 +15,12 @@ await page.getByLabel('Creator',{exact:true}).fill('Updated fixture');
 assert.equal(await page.evaluate(k=>localStorage.getItem(k),recovery),previous);
 const download=async()=>{const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export game JSON',exact:true}).click()]);return JSON.parse(fs.readFileSync(await file.path(),'utf8'))};
 let pack=await download();assert.equal(pack.meta.schemaVersion,1);
+if(process.argv.includes('--ifcl')){
+ await page.getByRole('button',{name:'IFCL',exact:true}).click();await page.getByRole('button',{name:'Configure national competition',exact:true}).click();await page.getByRole('button',{name:'Enabled: Off',exact:true}).click();await page.getByLabel('Competition name',{exact:true}).fill('National Fixture Cup');await page.getByLabel('Tournament teams',{exact:true}).fill('5');await page.getByLabel('Competition rules',{exact:true}).selectOption('Arena');
+ pack=await download();assert.equal(pack.ifcl.enabled,true);assert.equal(pack.ifcl.name,'National Fixture Cup');assert.equal(pack.ifcl.size,5);assert.equal(pack.ifcl.rules,'Arena');assert.deepEqual(pack.ifcl.participants,['league_test']);
+ await page.reload();await page.getByRole('button',{name:'IFCL',exact:true}).click();assert.equal(await page.getByLabel('Competition name',{exact:true}).inputValue(),'National Fixture Cup');
+ await page.getByRole('button',{name:'Universe',exact:true}).click();
+}
 const next=JSON.parse(await page.evaluate(k=>localStorage.getItem(k),key));const inactive=next.franchises.pop();inactive.status='dormant';inactive.formerLeagueId=inactive.leagueId;inactive.formerLeagueName=next.leagues[0].name;inactive.leagueId=null;next.inactiveFranchises.push(inactive);next.rivalryPairs.push([next.franchises[0].id,inactive.id]);next.franchises[0].marketCity='Sioux City';next.franchises[0].marketState='IA';next.franchises[0].city='Siouxland';
 page.once('dialog',d=>d.accept());await page.locator('#file').setInputFiles({name:'schema2.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))});
 await page.getByText(/5 active · 1 inactive/).waitFor();pack=await download();assert.equal(pack.meta.schemaVersion,2);assert.deepEqual(pack.inactiveFranchises,next.inactiveFranchises);assert.deepEqual(pack.rivalryPairs,next.rivalryPairs);assert.equal(pack.franchises[0].city,'Siouxland');assert.equal(pack.franchises[0].marketCity,'Sioux City');
